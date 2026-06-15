@@ -4,7 +4,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, getToken } from "@/lib/api-client";
+import { apiFetch, getToken, getStoredUser } from "@/lib/api-client";
 import { Header } from "@/components/Header";
 import { StatusColumn } from "@/components/StatusColumn";
 import { TaskDetail } from "@/components/TaskDetail";
@@ -22,6 +22,12 @@ export default function ProjectPage({ params }: PageProps) {
   const [newTitle, setNewTitle] = useState("");
   const [newColumn, setNewColumn] = useState<TaskStatus>("todo");
   const [error, setError] = useState<string | null>(null);
+
+  const currentUser = getStoredUser();
+  const currentUserRole = project?.memberships.find(
+    (m) => m.user.id === currentUser?.id,
+  )?.role;
+  const canAddTasks = currentUserRole === "admin" || currentUserRole === "member";
 
   useEffect(() => {
     if (!getToken()) router.replace("/login");
@@ -93,49 +99,53 @@ export default function ProjectPage({ params }: PageProps) {
               </div>
             </div>
 
-            <section className="bg-surface border border-border rounded-lg p-4 mb-6">
-              <h2 className="text-sm font-medium mb-3">add a task</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newTitle.trim()) return;
-                  setError(null);
-                  createTask.mutate({ title: newTitle.trim(), status: newColumn });
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="task title"
-                  className="flex-1 rounded-md bg-bg border border-border px-3 py-2 text-sm focus:border-accent focus:outline-none"
-                />
-                <select
-                  value={newColumn}
-                  onChange={(e) => setNewColumn(e.target.value as TaskStatus)}
-                  className="rounded-md bg-bg border border-border px-3 py-2 text-sm focus:border-accent focus:outline-none"
+            {canAddTasks ? (
+              <section className="bg-surface border border-border rounded-lg p-4 mb-6">
+                <h2 className="text-sm font-medium mb-3">add a task</h2>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newTitle.trim()) return;
+                    setError(null);
+                    createTask.mutate({ title: newTitle.trim(), status: newColumn });
+                  }}
+                  className="flex gap-2"
                 >
-                  {STATUS_ORDER.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  disabled={createTask.isPending}
-                  className="bg-accent hover:bg-indigo-500 text-white text-sm font-medium rounded-md px-4 disabled:opacity-50"
-                >
-                  add
-                </button>
-              </form>
-              {error && (
-                <p className="text-sm text-red-400 mt-2" role="alert">
-                  {error}
-                </p>
-              )}
-            </section>
+                  <input
+                    type="text"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="task title"
+                    className="flex-1 rounded-md bg-bg border border-border px-3 py-2 text-sm focus:border-accent focus:outline-none"
+                  />
+                  <select
+                    value={newColumn}
+                    onChange={(e) => setNewColumn(e.target.value as TaskStatus)}
+                    className="rounded-md bg-bg border border-border px-3 py-2 text-sm focus:border-accent focus:outline-none"
+                  >
+                    {STATUS_ORDER.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={createTask.isPending}
+                    className="bg-accent hover:bg-indigo-500 text-white text-sm font-medium rounded-md px-4 disabled:opacity-50"
+                  >
+                    add
+                  </button>
+                </form>
+                {error && (
+                  <p className="text-sm text-red-400 mt-2" role="alert">
+                    {error}
+                  </p>
+                )}
+              </section>
+            ) : (
+              <p className="text-xs text-muted mb-6 italic">viewers cannot add tasks</p>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {STATUS_ORDER.map((s) => (

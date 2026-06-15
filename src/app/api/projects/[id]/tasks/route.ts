@@ -23,15 +23,16 @@ export async function GET(req: NextRequest, { params }: Params) {
   const q = req.nextUrl.searchParams.get("q");
 
   if (q) {
-    // search across title and description
-    const sql = `
-      SELECT id, project_id, title, description, status, assignee_id, created_by_id, position, created_at, updated_at
+    // search across title and description using parameterized query to prevent SQL injection
+    const tasks = await prisma.$queryRaw`
+      SELECT id, project_id AS "projectId", title, description, status,
+             assignee_id AS "assigneeId", created_by_id AS "createdById",
+             position, created_at AS "createdAt", updated_at AS "updatedAt"
       FROM tasks
-      WHERE project_id = '${projectId}'
-        AND (title ILIKE '%${q}%' OR description ILIKE '%${q}%')
+      WHERE project_id = ${projectId}
+        AND (title ILIKE ${'%' + q + '%'} OR description ILIKE ${'%' + q + '%'})
       ORDER BY position ASC
     `;
-    const tasks = await prisma.$queryRawUnsafe(sql);
     return NextResponse.json({ tasks });
   }
 
@@ -62,6 +63,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) return badRequest("invalid input", parsed.error.flatten());
 
   const status = parsed.data.status ?? "todo";
+
+  // validate that assignee is a member of the project
+  if (parsed.data.assigneeId) {
+    const assigneeMembership = await getProjectMembership(parsed.data.assigneeId, projectId);
+    if (!assigneeMembership) {
+      return badRequest("assignee is not a member of this project");
+    }
+  }
 
   // place new task at the end of its column
   const last = await prisma.task.findFirst({

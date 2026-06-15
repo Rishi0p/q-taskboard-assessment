@@ -32,6 +32,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return forbidden("viewers cannot edit tasks");
   }
 
+  // validate that assignee (if provided) is a member of the project
+  if (parsed.data.assigneeId) {
+    const assigneeMembership = await getProjectMembership(parsed.data.assigneeId, existing.projectId);
+    if (!assigneeMembership) {
+      return badRequest("assignee is not a member of this project");
+    }
+  }
+
   const task = await prisma.task.update({
     where: { id },
     data: parsed.data,

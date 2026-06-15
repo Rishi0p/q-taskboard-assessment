@@ -4,15 +4,26 @@ import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/jwt";
 import { loginSchema } from "@/schemas/auth";
 import { badRequest, unauthorized } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip") ?? "unknown";
+  const rateLimit = checkRateLimit(`login:${ip}`);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "too many requests, please try again later" },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(rateLimit.retryAfterMs / 1000)) } },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
     return badRequest("invalid input", parsed.error.flatten());
   }
 
-  const { email, password } = parsed.data;
+  const { password } = parsed.data;
+  const email = parsed.data.email.toLowerCase().trim();
   const user = await prisma.user.findFirst({ where: { email } });
   if (!user) return unauthorized("invalid credentials");
 

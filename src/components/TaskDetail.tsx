@@ -1,6 +1,4 @@
-"use client";
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
 import type { ApiTask, ApiProjectMember, TaskStatus } from "@/types";
@@ -20,6 +18,14 @@ export function TaskDetail({ task, projectId, members, onClose }: Props) {
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [assigneeId, setAssigneeId] = useState<string>(task.assigneeId ?? "");
   const [error, setError] = useState<string | null>(null);
+
+  // Sync local state when the task prop changes (e.g. board refresh while modal is open)
+  useEffect(() => {
+    setTitle(task.title);
+    setDescription(task.description ?? "");
+    setStatus(task.status);
+    setAssigneeId(task.assigneeId ?? "");
+  }, [task]);
 
   const updateTask = useMutation({
     mutationFn: (input: Partial<ApiTask>) =>
