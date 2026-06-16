@@ -4,13 +4,17 @@ import { PATCH } from "./route";
 import { prisma } from "@/lib/prisma";
 import * as auth from "@/lib/auth";
 
+const mockPrisma = vi.hoisted(() => {
+  const m: any = {
+    task: { findUnique: vi.fn(), update: vi.fn() },
+    activity: { create: vi.fn() },
+  };
+  m.$transaction = vi.fn(async (cb) => cb(m));
+  return m;
+});
+
 vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    task: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-  },
+  prisma: mockPrisma,
 }));
 
 vi.mock("@/lib/auth", async (importOriginal) => {

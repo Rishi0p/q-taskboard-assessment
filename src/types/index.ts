@@ -21,10 +21,29 @@ export type ApiTask = {
   assignee?: ApiUser | null;
 };
 
+export type ApiComment = {
+  id: string;
+  taskId: string;
+  body: string;
+  createdAt: string;
+  author: ApiUser;
+};
+
 export type ApiProjectMember = {
   id: string;
   role: Role;
-  user: ApiUser & { passwordHash?: string };
+  user: ApiUser;
+};
+
+export type ApiActivity = {
+  id: string;
+  projectId: string;
+  taskId: string | null;
+  action: string;
+  metadata: any;
+  createdAt: string;
+  actor: ApiUser;
+  task?: ApiTask | null;
 };
 
 export type ApiProjectDetail = {
@@ -32,7 +51,7 @@ export type ApiProjectDetail = {
   name: string;
   description: string | null;
   ownerId: string;
-  owner: ApiUser & { passwordHash?: string };
+  owner: ApiUser;
   memberships: ApiProjectMember[];
   tasks: ApiTask[];
   createdAt: string;

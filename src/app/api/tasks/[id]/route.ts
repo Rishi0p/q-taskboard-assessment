@@ -40,12 +40,40 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
   }
 
-  const task = await prisma.task.update({
-    where: { id },
-    data: parsed.data,
-    include: {
-      assignee: { select: { id: true, name: true, email: true } },
-    },
+  const task = await prisma.$transaction(async (tx) => {
+    const updated = await tx.task.update({
+      where: { id },
+      data: parsed.data,
+      include: {
+        assignee: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    if (parsed.data.status && parsed.data.status !== existing.status) {
+      await tx.activity.create({
+        data: {
+          projectId: existing.projectId,
+          taskId: id,
+          actorId: user.id,
+          action: "STATUS_CHANGED",
+          metadata: { oldStatus: existing.status, newStatus: parsed.data.status },
+        },
+      });
+    }
+
+    if (parsed.data.assigneeId !== undefined && parsed.data.assigneeId !== existing.assigneeId) {
+      await tx.activity.create({
+        data: {
+          projectId: existing.projectId,
+          taskId: id,
+          actorId: user.id,
+          action: "ASSIGNEE_CHANGED",
+          metadata: { oldAssigneeId: existing.assigneeId, newAssigneeId: parsed.data.assigneeId },
+        },
+      });
+    }
+
+    return updated;
   });
 
   return NextResponse.json({ task });
